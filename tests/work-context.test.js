@@ -13,7 +13,7 @@ test('stored changes show only changed business values and retain the full decis
  assert.deepEqual(evidence.changed[0].fields.map(field=>field.key),['next_action','note']);
  assert.equal(evidence.changed[0].fields[0].before,'전체 적용안 검토');
  assert.equal(evidence.changed[0].fields[0].after,'한 곳의 입력 부담 확인');
- assert.equal(messageOutcome(message).label,'반영 완료');
+ assert.equal(messageOutcome(message).label,'보드 반영 완료');
  assert.deepEqual(message,snapshot);
  const html=conversationEvidenceHTML(message);
  assert.match(html,/반영 전/);assert.match(html,/반영 후/);assert.match(html,/전체 적용은 결과를 보고 결정/);
@@ -33,7 +33,8 @@ test('an answer or proposal without saved changes is never labeled applied',()=>
 test('pending, clarification and missing evidence cannot present a proposal as applied',()=>{
  const pending={...message,resolution_status:'pending',reply:'',resolved_at:null,changes:[]};
  assert.equal(messageOutcome(pending).label,'확인 대기');
- assert.match(conversationTurn(pending),/다음 갱신 때/);
+ assert.match(conversationTurn(pending),/티밍 대화 반영해줘/);
+ assert.doesNotMatch(conversationTurn(pending),/다음 갱신 때/);
  assert.doesNotMatch(conversationTurn(pending),/반영 완료|work-change-field/);
  const clarification={...message,resolution_status:'clarification'};
  assert.equal(messageOutcome(clarification).label,'확인 필요');

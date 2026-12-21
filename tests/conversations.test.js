@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {validateMessage,messagesForTarget,mergeCalendarOverrides} from '../src/conversations.js';
+import {validateMessage,prepareSubmission,messagesForTarget,mergeCalendarOverrides} from '../src/conversations.js';
 import {eventOnDay} from '../src/model.js';
 
 test('대화는 원문을 보존하고 빈 입력만 거절한다',()=>{
@@ -26,4 +26,14 @@ test('내 일정 조정은 날짜 이동에 반영되며 원본 취소를 되돌
  const event=mergeCalendarOverrides([source],overrides)[0];
  assert.equal(eventOnDay(event,'2026-11-13'),false);assert.equal(eventOnDay(event,'2026-11-16'),true);
  assert.equal(eventOnDay(mergeCalendarOverrides([{...source,status:'cancelled'}],overrides)[0],'2026-11-16'),false);
+});
+test('전송 전에 같은 원문끼리 비교하고 제출할 본문만 정리한다',()=>{
+ for(const input of [' 시작','끝 ', '첫 줄\n둘째 줄\n','\t  앞뒤 공백\u00a0']){
+  const draft={body:input,id:'same-id'};
+  assert.deepEqual(prepareSubmission(input,draft),{body:input.trim(),id:'same-id'});
+  assert.equal(draft.body,input);
+ }
+ assert.throws(()=>prepareSubmission(' \n',{body:' \n',id:'test'}),/남길 이야기/);
+ assert.throws(()=>prepareSubmission('입력한 글',{body:'다른 글',id:'other'}));
+ assert.throws(()=>prepareSubmission('사라진 초안',null));
 });

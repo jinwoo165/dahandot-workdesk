@@ -40,3 +40,70 @@ test('keystroke during in-flight write is retained with new base revision',async
 test('other account never loads a pending draft from this account',()=>{
  const {client}=setup();client('user-a:workspace').set('draft:t',{body:'private'});assert.equal(client('user-b:workspace').get('draft:t'),undefined);
 });
+test('autosaved submission reads the latest revision and preserves both drafts until chosen',async()=>{
+ const {client}=setup(),a=client('a'),b=client('b'),key='draft:t';
+ const mine={id:'a1',body:'  내 글\n'},theirs={id:'b1',body:'변경된 글'};
+ a.set(key,mine);await a.confirmDraft(key,mine);
+ await b.load();b.set(key,theirs);await b.flush();
+ await assert.rejects(a.confirmDraft(key,mine),/최신 초안/);
+ assert.deepEqual(a.get(key),mine);assert.deepEqual(a.conflicts.get(key).value,theirs);
+ const restored=client('a');await restored.load();
+ assert.deepEqual(restored.get(key),mine);assert.deepEqual(restored.conflicts.get(key).value,theirs);
+ b.set(key,{id:'b2',body:''});await b.flush();await restored.load();
+ assert.equal(restored.conflicts.get(key).value.body,'');
+ await restored.resolve(key,true);await b.load();
+ assert.deepEqual(b.get(key),mine);
+});
+test('a cleared draft or a different ID with identical text must not be resubmitted automatically',async()=>{
+ for(const body of ['','글']){
+  const {client}=setup(),a=client('a'),b=client('b'),key='draft:general';
+  const draft={body:'글',id:'old'};
+  a.set(key,draft);await a.flush();await b.load();
+  b.set(key,{body,id:'new'});await b.flush();
+  await assert.rejects(a.confirmDraft(key,draft),/최신 초안/);
+  assert.deepEqual(a.get(key),draft);
+  await a.resolve(key,false);assert.equal(a.get(key).id,'new');
+ }
+});
+test('offline draft sync failure never permits submission',async()=>{
+ const {client,setOffline}=setup(),a=client('a'),key='draft:event:1',draft={id:'a',body:'작성 중'};
+ setOffline(true);a.set(key,draft);
+ await assert.rejects(a.confirmDraft(key,draft),/동기화/);
+ assert.deepEqual(a.get(key),draft);
+});
+test('a delayed send check never restores an older draft over a newer local edit',async()=>{
+ const {client}=setup(),a=client('a'),key='draft:t';
+ const old={body:'이전 글',id:'one'},next={body:'다시 열어 수정한 글',id:'two'};
+ a.set(key,old);await a.flush();
+ const snapshot=structuredClone(a.remote.get(key));
+ let release,started;
+ const reading=new Promise(resolve=>{started=resolve;});
+ a.read=()=>new Promise(resolve=>{release=resolve;started();});
+ const send=a.confirmDraft(key,old);
+ await reading;
+ a.set(key,next);await a.flush();
+ release([snapshot]);
+ await assert.rejects(send);
+ assert.deepEqual(a.get(key),next);
+ assert.equal(a.pending.has(key),false);
+ assert.equal(a.conflicts.has(key),false);
+});
+test('missing or inconsistent draft receipts preserve the pending text for retry',async()=>{
+ const key='draft:t',draft={id:'one',body:'한 번만 전송'};
+ const row={state_key:key,value:draft,revision:1};
+ for(const receipt of [{ok:true},{ok:false,row:null},{ok:true,row:{...row,state_key:'draft:other'}},
+   {ok:true,row:{...row,value:{...draft,body:'다른 글'}}},{ok:true,row:{...row,revision:null}}]){
+  const {client}=setup(),a=client('a'),write=a.write;
+  a.write=async()=>receipt;
+  a.set(key,draft);
+  await assert.rejects(a.confirmDraft(key,draft));
+  assert.deepEqual(a.get(key),draft);
+  assert.deepEqual(client('a').get(key),draft);
+  assert.equal(a.pending.has(key),true);
+  assert.equal(a.conflicts.has(key),false);
+  assert.ok(a.error);
+  a.write=write;await a.confirmDraft(key,draft);
+  assert.equal(a.pending.has(key),false);
+  assert.equal(a.error,'');
+ }
+});

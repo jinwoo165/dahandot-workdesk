@@ -29,7 +29,7 @@ export function matchesTask(t,view,q='',today=day()){
 export function eventOnDay(e,d){const start=day(e.start_at),end=day(e.end_at);return !e.excluded&&e.status!=='cancelled'&&start<=d&&(e.all_day?d<end:d<=end);}
 export function validateTask(p){if(!p.title?.trim())throw Error('업무명을 입력하세요.');if(p.status==='partial'&&!p.remaining_action?.trim())throw Error('부분 완료인 업무에는 남은 일을 적어주세요.');if(p.status==='done'&&(p.remaining_action?.trim()||p.next_review_on))throw Error('남은 일이나 다음 확인일이 있으면 ‘부분 완료’를 선택하세요. 전체 완료라면 두 항목을 비워주세요.');return p;}
 export function briefingEligible(t){return !t.archived&&t.status!=='done';}
-export function currentBriefing(tasks,events,today=day()){
+export function currentBriefing(tasks,events,today=day(),onEntry){
  const active=tasks.filter(t=>briefingEligible(t)&&(!t.next_review_on||t.next_review_on<=today));
  const priority=t=>needsAttention(t,today)?0:['doing','partial'].includes(t.status)?1:2;
  const work=active.filter(t=>needsAttention(t,today)||['doing','partial','review'].includes(t.status)||t.pending_review)
@@ -41,6 +41,8 @@ export function currentBriefing(tasks,events,today=day()){
   const label=review?'확인할 일':t.status==='partial'?'남은 일':'챙길 일';
   return label+' · '+t.title+(t.remaining_action||t.next_action?' — '+(t.remaining_action||t.next_action):'')+' ('+timing+(review?' · 담당·범위 확인 필요':'')+')';
  }),...upcoming.map(e=>'일정'+(e.status==='tentative'?' 확인 필요':'')+' · '+(e.all_day?day(e.start_at)+' 종일':kstTime(e.start_at))+' '+e.title)];
+ // Keep the same summary and dismissal keys. Use the selected records for links, never title matching.
+ if(onEntry)lines.forEach((text,i)=>onEntry(i<work.length?{text,task:work[i]}:{text,event:upcoming[i-work.length]}));
  return lines.length?lines.join('\n'):'오늘 확인된 할 일과 오늘~모레 중요한 일정이 없습니다.';
 }
 

@@ -67,7 +67,7 @@ export function messageOutcome(message={}){
  if(message.resolution_status!=='applied')return {label:'처리 상태 미확인',state:'unknown'};
  const evidence=messageEvidence(message);
  if(evidence.invalid)return {label:'반영 기록 확인 필요',state:'clarification'};
- return evidence.hasChanges?{label:'반영 완료',state:'applied'}:{label:'답변 기록',state:'answered'};
+ return evidence.hasChanges?{label:'보드 반영 완료',state:'applied'}:{label:'답변 기록',state:'answered'};
 }
 
 // Link by immutable IDs only. A matching title does not establish continuity.

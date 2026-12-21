@@ -1,0 +1,91 @@
+.ai-link{font-size:13px;font-weight:700;cursor:pointer;min-height:24px;flex-shrink:0}
+.ai-mobile{display:none}
+.ai-mini{display:flex;align-items:center;gap:4px;font-size:12px;margin-top:6px;line-height:1.45;font-weight:500}
+.ai-mini svg{width:13px;height:13px}
+.ai-mini b{font-weight:700}
+.ai-status{display:inline-block;flex:none;color:var(--green);border-radius:5px;background:var(--soft);font-size:12px;line-height:1.5;font-weight:600;padding:3px 7px}
+.ai-status.warn{color:#8b5104;background:#fff1d8}
+[data-theme=dark] .ai-status.warn{color:#ffdc9d;background:#473520}
+.action-area,.help-pane{color:var(--text);overflow-wrap:anywhere;word-break:keep-all;font-size:14px;line-height:1.55}
+.ai-facts{display:grid;grid-template-columns:76px auto;gap:8px 5px;margin:0 0 16px}
+.ai-facts dt{font-weight:600;color:var(--muted);font-size:13px;line-height:1.7}
+.ai-facts dd{margin:0;font-size:14px}
+.ai-ready{padding:16px 18px;background:var(--surface);border-radius:12px;border:1px solid var(--line);box-shadow:0 2px 8px #00000006}
+.ai-ready header,.help-buttons,.ai-confirm{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.ai-ready h3{display:flex;align-items:center;gap:7px;font-weight:700;font-size:15px;margin:0}
+.to-line{font-size:13px;margin:14px 0 7px;color:var(--muted)}
+.to-line strong{margin-left:6px;color:var(--text)}
+.draft-paper,.ai-ready textarea{padding:13px 15px;background:var(--bg);color:var(--text);font-size:14px;line-height:1.75;white-space:pre-wrap;margin:8px 0 12px;border-radius:8px;width:100%}
+.ai-ready textarea{border:1px solid var(--green);resize:vertical}
+.help-buttons{justify-content:flex-end;margin-top:10px}
+.help-buttons>span{margin-right:auto;color:var(--muted);font-size:13px}
+.ai-ready .btn{font-size:13px;min-height:36px;padding:7px 12px}
+.ai-caption,.ai-copy-status{font-size:12px;color:var(--muted);line-height:1.6;margin:10px 0 0}
+.ai-copy-status:not(:empty){display:block;color:var(--green);font-weight:600}
+.ai-confirm{margin-top:12px;border-top:1px solid var(--line);padding-top:12px}
+.ai-ready .btn:disabled{opacity:.45;cursor:not-allowed}
+.ai-ready .ai-confirm label,.ai-ready .ai-checks label{display:flex;align-items:flex-start;gap:9px;font-size:14px;font-weight:400;line-height:1.6;margin:0;cursor:pointer}
+.ai-ready input[type=checkbox]{width:16px;flex:0 0 16px;margin:3px 0 0;accent-color:var(--green);height:16px}
+.ai-checks{margin-top:12px}
+.ai-checks label{padding:11px 0;border-bottom:1px solid var(--line)}
+.ai-checks input:checked+span{color:var(--muted);text-decoration:line-through}
+.ai-why{font-size:12px;color:var(--muted);margin:10px 0 20px;line-height:1.7}
+.ai-why summary{cursor:pointer;padding:3px 0}
+.help-pane{display:flex;flex-direction:column;max-height:90dvh;height:min(750px,90dvh)}
+.help-pane h2{font-size:18px}
+.help-pane .dialog-body{flex:1;min-height:0;overflow:auto;padding-top:8px}
+.help-pane .ai-caption{font-size:13px;margin:10px 0}
+.ai-callout{display:flex;align-items:center;text-align:left;gap:6px;line-height:1.5;font-weight:600;font-size:13px;background:var(--soft);padding:12px 14px;width:100%;border-radius:9px;margin:12px 0}
+.ai-callout span{margin-left:auto}
+.help-task{display:block;width:100%;text-align:left;padding:16px 1px;border-bottom:1px solid var(--line);font-size:14px}
+.ai-task-meta{display:flex;align-items:center;gap:10px;font-size:12px;color:var(--muted)}
+.help-task strong{display:flex;justify-content:space-between;margin:7px 0 4px;font-size:16px}
+.help-task strong span{color:var(--muted)}
+.ai-ready .btn,.ai-tabs button,.ai-link,.ai-lines button{touch-action:manipulation}
+@media(max-width:900px){
+ .ai-mobile{display:inline-flex}
+ .ai-ready{padding:12px}
+ .ai-ready .btn{min-height:40px;font-size:12px;padding:6px 9px}
+ .ai-facts{grid-template-columns:62px auto;gap:5px}
+ .help-buttons{gap:5px}
+ .ai-ready h3{font-size:14px}
+ .help-pane .dialog-body{padding-inline:16px}
+ .ai-confirm .btn{margin-left:auto}
+ .ai-ready textarea{font-size:16px}
+ .ai-caption{font-size:12px}
+}
+.ai-mini{display:flex;flex-wrap:wrap;word-break:keep-all;text-align:left}
+.ai-brief .ai-brief-open,.ai-link,.ai-mini,.ai-today-row button{cursor:pointer}
+.ai-ready+.ai-ready{margin-top:14px}
+.ai-ready,.help-pane{min-width:0}
+.ai-ready .ai-status{max-width:100%;overflow-wrap:anywhere}
+.ai-ready .ai-input{background:var(--bg);color:var(--text);width:100%;border:1px solid var(--line);border-radius:8px;padding:9px}
+.ai-ready .ai-confirm{display:block;padding:14px;background:var(--soft);border-radius:8px;border:1px solid var(--line)}
+.ai-confirm p{margin:7px 0 11px;line-height:1.65}
+.ai-confirm .btn{margin-top:8px}
+.ai-ready a{display:inline-block;text-decoration:underline;color:var(--green);font-size:13px}
+.ai-ready .ai-copy-status{white-space:pre-wrap}
+.ai-ready .ai-checks label{padding-block:8px}
+.ai-why p{white-space:pre-wrap;margin:6px 0 12px}
+.ai-why summary,.ai-why a{color:var(--green)}
+.ai-why .btn{padding:6px 10px;font-size:13px}
+.ai-facts dd,.ai-ready .draft-paper{overflow-wrap:anywhere}
+.help-pane .help-task:hover{background:var(--soft)}
+.help-pane .help-task strong{gap:10px}
+.help-pane .ai-callout svg,.ai-ready h3 svg{flex-shrink:0}
+.help-pane .ai-footer{padding-block:16px;text-align:center}
+.help-pane .ai-caption{word-break:keep-all}
+.ai-ready .ai-caption[role=alert]{color:var(--green);font-weight:600}
+.help-pane .ai-prompt,.ai-ready .ai-prompt{margin-top:10px}
+.help-pane button:focus-visible,.ai-ready button:focus-visible{outline:2px solid var(--green);outline-offset:2px}
+.ai-callout,.ai-mobile,.help-task{cursor:pointer}
+.ai-ready .ai-copy-status:empty{display:none}
+.ai-ready .ai-caption .text-btn{font-size:12px}
+.ai-info{font-size:12px;color:var(--muted);padding:6px 0;margin:0}
+.ai-ready button[disabled]{cursor:wait}
+@media(max-width:900px){.ai-ready .ai-input{font-size:16px}.ai-mobile{align-items:center}}
+.ai-ready h3,.ai-callout,.ai-mini,.ai-mobile{color:var(--green)}
+.ai-ready .assist-controls{padding:0;min-width:0;border:0;margin:0}
+.ai-ready .to-line,.ai-ready .assist-controls>label{display:block}
+.ai-ready .assist-controls textarea,.ai-ready .ai-input{font-weight:400}
+.ai-facts dd{white-space:pre-wrap}

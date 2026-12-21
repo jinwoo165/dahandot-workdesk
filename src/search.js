@@ -60,7 +60,7 @@ export function searchWorkdesk(data,query){
  }
  const taskTitles=new Map((data.tasks||[]).map(task=>[task.id,task.title])),eventTitles=new Map((data.events||[]).map(event=>[event.id,event.title]));
  for(const message of data.messages||[])add('messages','message',message.id,taskTitles.get(message.task_id)||eventTitles.get(message.event_id)||'자유롭게 남긴 이야기',
-  [['남긴 이야기',message.body],['다한닷 답변',message.reply]],[{pending:'확인 대기',applied:'반영됨',clarification:'추가 확인'}[message.resolution_status]||''],message.created_at?kstTime(message.created_at):'');
+  [['남긴 이야기',message.body],['다한닷 답변',message.reply]],[{pending:'확인 대기',applied:'처리 기록',clarification:'추가 확인'}[message.resolution_status]||''],message.created_at?kstTime(message.created_at):'');
  for(const entry of data.links||[])add('links','link',entry.id,entry.label,[['설명',entry.description],['주소',safeURL(entry.url)]],[entry.removed_at?'삭제한 바로가기':''], '',entry.url);
 
  const matched=documents.flatMap(document=>{

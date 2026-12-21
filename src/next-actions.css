@@ -1,0 +1,44 @@
+.next-launch{display:inline-flex;align-items:center;gap:5px;color:var(--green);font-size:13px;font-weight:700;min-height:32px;padding:5px 10px;border:1px solid var(--line);border-radius:8px;background:var(--soft);white-space:nowrap}
+.next-launch:hover,.next-tabs button:hover,.next-row:hover{background:var(--hover,var(--soft))}
+.next-actions{display:flex;flex-direction:column;height:min(780px,90dvh);min-height:0}
+.next-actions h2{font-size:19px}
+.next-actions .dialog-head{padding-block:14px}
+.next-tabs{display:flex;flex:none;gap:6px;padding:12px 20px;border-bottom:1px solid var(--line)}
+.next-tabs button{padding:10px 12px;font-size:14px;border-radius:8px;color:var(--muted);line-height:1.4}
+.next-tabs button[aria-pressed=true]{background:var(--soft);color:var(--green);font-weight:700}
+.next-tabs b{margin-left:3px;font-variant-numeric:tabular-nums}
+.next-actions .dialog-body{padding-block:16px;min-height:0;flex:1;overflow:auto;overscroll-behavior:contain}
+.next-note,.next-caption{font-size:13px;line-height:1.65;color:var(--text);margin:0}
+.next-caption{color:var(--muted)}
+.next-row{display:block;width:100%;text-align:left;font-size:14px;padding:16px 0;border-bottom:1px solid var(--line);overflow-wrap:anywhere;line-height:1.6;color:var(--text)}
+.next-row strong{display:block;font-size:15px;margin-bottom:6px}
+.next-row p{white-space:pre-wrap;margin:3px 0}
+.next-row p b{color:var(--green);font-size:13px;margin-right:4px}
+.next-row small,.next-meta{color:var(--muted);font-size:12px}
+.next-row small{display:block;margin-top:7px}
+.next-meta{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-bottom:6px}
+.next-row:focus-visible{outline:2px solid var(--green);outline-offset:1px}
+#conversationForm .conversation-compose{max-height:54dvh;overflow-y:auto;overscroll-behavior:contain}
+#draftSyncStatus .draft-comparison{white-space:pre-wrap;overflow-wrap:anywhere;padding:10px;max-height:15dvh;overflow:auto;color:var(--text);background:var(--soft);border-radius:8px}
+#draftSyncStatus summary{cursor:pointer;font-weight:700;color:var(--green);padding:5px 0}
+#draftSyncStatus .btn{margin-top:6px;white-space:normal}
+#draftSyncStatus:has(details){color:var(--text);margin-bottom:8px}
+@media(max-width:600px){
+ .next-actions .dialog-head{padding:10px 15px}
+ .next-actions .dialog-body{padding-inline:15px}
+ .next-tabs{padding:6px;gap:2px}
+ .next-tabs button{flex:1 1 auto;min-height:44px;padding:6px 3px;font-size:12px}
+ .next-launch{min-height:40px}
+}
+@media(max-height:540px){
+ #conversationForm .conversation-compose{max-height:40dvh}
+ #conversationForm .conversation-body{min-height:0}
+}
+#conversationForm .conversation-compose:has(#keepLocalDraft){max-height:min(66dvh,calc(92dvh - 204px))}
+#conversationForm .conversation-compose:has(#keepLocalDraft) .conversation-timing{display:none}
+#conversationForm .save-caption{word-break:keep-all}
+@media(max-height:640px){
+ #conversationForm .conversation-compose:has(#keepLocalDraft) textarea{min-height:68px;height:68px}
+ #conversationForm .conversation-compose:has(#keepLocalDraft) .conversation-label{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
+ #conversationForm .conversation-body{min-height:0}
+}

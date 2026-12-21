@@ -1,4 +1,4 @@
-export const messageStatuses = {pending:'다한닷 확인 대기',applied:'반영 완료',clarification:'답변이 필요해요'};
+export const messageStatuses = {pending:'다한닷 확인 대기',applied:'보드 반영 완료',clarification:'답변이 필요해요'};
 
 export function messageTargets(message,tasks=[],events=[]){
  const refs=[...(message.task_id?[{kind:'task',id:message.task_id}]:[]),...(message.event_id?[{kind:'event',id:message.event_id}]:[]),...(message.changes||[])];
@@ -16,6 +16,14 @@ export function validateMessage(body){
  if(!text)throw Error('남길 이야기를 적어주세요.');
  if(text.length>12000)throw Error('한 번에 12,000자까지 남길 수 있습니다.');
  return text;
+}
+
+// Keep the original draft and its retry ID. Only the submitted text is trimmed.
+export function prepareSubmission(input,draft){
+ const body=validateMessage(input);
+ if(!draft?.id||draft.body!==input)
+  throw Error('입력한 글과 초안이 다릅니다. 글을 복사해 두고 초안을 다시 열어 확인해 주세요.');
+ return {id:draft.id,body};
 }
 
 export function messagesForTarget(messages,target={}){
