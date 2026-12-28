@@ -23,6 +23,7 @@ import {searchWorkdesk,highlightSearch,latestSearchFiles,searchFileKey} from './
 import sceneryURL from './assets/city-panorama-ai.webp';
 import {workProgress,progressCard} from './work-progress.js';
 import {freshKey,isFresh,isUnread,orderedLinks} from './freshness.js';
+import {seedPanelReads,panelReceipt,isPanelAddition} from './panel-unread.js';
 import {UserSync} from './user-sync.js';
 import './style.css';
 import './conversation-refresh.css';
@@ -42,7 +43,7 @@ import {draftTarget,nextActions,nextActionsHTML} from './next-actions.js';
 import './next-actions.css';
 import {bindDialogDismiss} from './dialog-dismiss.js';
 document.querySelectorAll('dialog').forEach(bindDialogDismiss);
-const APP_VERSION='2.19.1';
+const APP_VERSION='2.19.2';
 const demo=new URLSearchParams(location.search).get('demo')==='1';
 let recoveryPending=recoveryFromURL(location.hash);
 const db=createClient(SUPABASE_URL,SUPABASE_KEY,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true},global:{fetch:connectionFetch(fetch)}});
@@ -102,7 +103,7 @@ function syncDraftView(){
  const marks=seenItems();
  for(const key of userSync.keys()){
   const value=userSync.get(key);
-  if(key.startsWith('read:'))marks[key.slice(5)]=value;
+  if(key.startsWith('read:')&&!key.startsWith('read:initial:'))marks[key.slice(5)]=value;
   if(key.startsWith('draft:')){
    const target=key.slice(6);
    if(value?.body)drafts.set(target,value);else drafts.delete(target);
@@ -159,7 +160,52 @@ function seenItems(){
  if(!readMarks.has(scope)){let value={};try{value=JSON.parse(localStorage.getItem('dahandot-read:'+scope)||'{}');}catch{}readMarks.set(scope,value&&typeof value==='object'?value:{});}
  return readMarks.get(scope);
 }
-function newBadge(kind,id,stamp){return isUnread(kind,{id,added_at:stamp,created_at:stamp},seenItems())?'<span class="new-badge" title="아직 열지 않은 새 항목">NEW</span>':'';}
+function newBadge(kind,id,stamp){return isUnread(kind,{id,added_at:stamp,created_at:stamp},seenItems())?newLabel():'';}
+function panelNewBadge(kind,item){
+ if(!isPanelAddition(kind,item,userSync,demo))return '';
+ const key=freshKey(...panelReceipt(kind,item));
+ return seenItems()[key]?'':newLabel(key);
+}
+function newLabel(key=''){
+ return `<span class="new-badge" title="아직 열지 않은 새 항목"${key?' data-panel-receipt="'+esc(key)+'"':''}>NEW</span>`;
+}
+// Only count the badges in the rendered, filtered lists. The header and mobile
+// tab always show the same count. Keep the clicked link and scroll position intact.
+function refreshPanelCounts(){
+ const seen=seenItems();
+ for(const id of ['agenda','files']){
+  const panel=app.querySelector('.'+id+'-panel');
+  if(!panel)continue;
+  let count=0;
+  for(const badge of panel.querySelectorAll('[data-panel-receipt]')){
+   if(seen[badge.dataset.panelReceipt])badge.remove();else count++;
+  }
+  for(const title of [panel.querySelector('.panel-head h2'),app.querySelector('button[data-mobile-panel="'+id+'"]')]){
+   if(!title)continue;
+   title.querySelector('.panel-unread')?.remove();
+   if(count)title.insertAdjacentHTML('beforeend',unreadBadge(count,'panel-unread'));
+  }
+ }
+}
+function readPanelItem(kind,item){
+ if(!item)return;
+ const receipt=panelReceipt(kind,item);
+ if(!seenItems()[freshKey(...receipt)])markRead(...receipt);
+ refreshPanelCounts();
+}
+function bindPanelReads(){
+ app.querySelectorAll('.agenda-item a').forEach(a=>{
+  const id=a.closest('.agenda-item').querySelector('[data-event]')?.dataset.event;
+  if(id)a.addEventListener('click',()=>readPanelItem('event',{id}));
+ });
+ app.querySelectorAll('[data-read-file]').forEach(card=>{
+  const {readDrive:drive_id,readFile:item_id,readStamp:changed_at}=card.dataset;
+  const read=()=>readPanelItem('file',{drive_id,item_id,changed_at});
+  card.querySelector('a.file-entry')?.addEventListener('click',read);
+  card.querySelector('[data-info]')?.addEventListener('click',read);
+ });
+ refreshPanelCounts();
+}
 function markRead(kind,id,stamp){
  const marks=seenItems();marks[freshKey(kind,id,stamp)]=Date.now();
 
@@ -204,6 +250,7 @@ function searchView(){
 }
 function openSearchFile(key){
  const file=allSearchFiles().find(file=>searchFileKey(file)===key);if(!file)return;
+ readPanelItem('file',file);
  const summary=summaryForFile(file,state.fileSummaries),valid=['ok','partial'].includes(summary.status);
  $('#historyDetail').innerHTML=`<div class="dialog-head"><h2>자료 내용</h2><button class="icon-btn" id="closeHistory" aria-label="닫기">×</button></div><div class="dialog-body"><h2 class="task-detail-title">${esc(file.name)}</h2><dl class="task-detail-meta"><div><dt>폴더</dt><dd>${esc(file.folder_path||'미확인')}</dd></div><div><dt>원본 수정</dt><dd>${esc(kstTime(file.modified_at_source))}</dd></div></dl><section class="task-detail-section"><h3>${valid?(summary.status==='partial'?'일부 본문 요약':'본문 요약'):'요약 상태'}</h3><div class="linked-copy">${linkedText(summary.text)}</div>${summary.detail?`<p class="task-source-help linked-copy">${linkedText(summary.detail)}</p>`:''}${valid?`<small class="muted">본문 확인 ${esc(kstTime(summary.checkedAt))}</small>`:''}</section><section class="task-detail-section"><h3>원문</h3>${link(file.web_url,'OneDrive에서 열기')}</section></div>`;
  $('#closeHistory').onclick=()=>$('#historyDetail').close();$('#historyDetail').showModal();
@@ -278,8 +325,8 @@ async function loadFileSummaries(){
 function fileEntry(f){
  const url=safeURL(f.web_url),summary=summaryForFile(f,state.fileSummaries);
  const label=summary.status==='ok'?'본문 요약':summary.status==='partial'?'일부 본문 요약':'';
- const body=`<span class="file-icon ${fileKind(f.name).toLowerCase()}">${fileKind(f.name)}</span><span class="file-info"><strong title="${esc(f.name)}">${esc(f.name)}</strong><span class="file-meta"><b class="${f.change_kind==='created'?'file-new':''}">${f.change_kind==='created'?'신규':'수정'}</b> ${kstTime(f.changed_at)}${url?' ↗':''}</span><span class="file-summary ${label?'has-summary':'summary-pending'}" title="${esc(summary.detail)}">${label?`<em>${label}</em>`:''}${esc(summary.text)}</span><small title="${esc(f.folder_path)}">${esc(f.folder_path.split('/').filter(Boolean).slice(-2).join(' / '))}</small></span>`;
- return `<article class="file-card">${itemHideButton('file',f.drive_id,f.item_id,f.name)}${url?`<a class="file-entry" data-read-file="${esc(f.item_id)}" data-read-drive="${esc(f.drive_id)}" data-read-stamp="${esc(f.changed_at)}" href="${esc(url)}" target="_blank" rel="noopener noreferrer">${body}</a>`:`<div class="file-entry">${body}</div>`}${label?infoButton('file-summary:'+f.item_id,f.name,summary.text+'\n\n'+summary.detail+'\n본문 확인 '+kstTime(summary.checkedAt),'요약 전체'):''}</article>`;
+ const body=`<span class="file-icon ${fileKind(f.name).toLowerCase()}">${fileKind(f.name)}</span><span class="file-info"><strong title="${esc(f.name)}">${panelNewBadge('file',f)}${esc(f.name)}</strong><span class="file-meta"><b class="${f.change_kind==='created'?'file-new':''}">${f.change_kind==='created'?'신규':'수정'}</b> ${kstTime(f.changed_at)}${url?' ↗':''}</span><span class="file-summary ${label?'has-summary':'summary-pending'}" title="${esc(summary.detail)}">${label?`<em>${label}</em>`:''}${esc(summary.text)}</span><small title="${esc(f.folder_path)}">${esc(f.folder_path.split('/').filter(Boolean).slice(-2).join(' / '))}</small></span>`;
+ return `<article class="file-card" data-read-file="${esc(f.item_id)}" data-read-drive="${esc(f.drive_id)}" data-read-stamp="${esc(f.changed_at)}">${itemHideButton('file',f.drive_id,f.item_id,f.name)}${url?`<a class="file-entry" href="${esc(url)}" target="_blank" rel="noopener noreferrer">${body}</a>`:`<button class="file-entry" type="button" data-search-file="${esc(searchFileKey(f))}">${body}</button>`}${label?infoButton('file-summary:'+f.item_id,f.name,summary.text+'\n\n'+summary.detail+'\n본문 확인 '+kstTime(summary.checkedAt),'요약 전체'):''}</article>`;
 }
 function filesWidget(){
  const files=visibleFiles(state.files,state.itemVisibility),hidden=hiddenItems(state.itemVisibility,'file'),showHidden=state.showHiddenFiles,run=state.fileRuns[0],bad=state.fileError||run?.status==='failed';
@@ -302,7 +349,10 @@ async function loadHistory(){
  finally{if(request===historyRequest)state.historyLoading=false;}
 }
 async function refresh(silent=false){if(!state.workspace||state.loading)return;state.loading=true;const seq=++loadSeq;try{
- if(!demo){const [tasks,events,runs,links,messages,overrides]=await Promise.all([rows('tasks',q=>q.eq('workspace_id',state.workspace.id).order('id')),rows('calendar_events',q=>q.eq('workspace_id',state.workspace.id).order('start_at')),withDeadline(db.from('sync_runs').select('*').eq('workspace_id',state.workspace.id).order('generated_at',{ascending:false}).limit(20)),rows('workspace_links',q=>q.eq('workspace_id',state.workspace.id).order('sort_order')),rows('workdesk_messages',q=>q.eq('workspace_id',state.workspace.id).order('created_at').order('id')),rows('calendar_overrides',q=>q.eq('workspace_id',state.workspace.id).order('event_id'))]);if(runs.error)throw runs.error;if(seq!==loadSeq)return;Object.assign(state,{tasks,sourceEvents:events,events:mergeCalendarOverrides(events,overrides),runs:runs.data,links,messages:mergeSavedMessages(state.messages,messages),overrides});await Promise.all([ai.load(),loadHistory(),loadFiles(),loadFileSummaries(),loadCollectionResults(),loadBriefingDismissals(),loadItemVisibility(),loadUserState()]);state.searchFilesLoaded=false;if(state.query)void loadSearchFiles();}
+ if(!demo){const [tasks,events,runs,links,messages,overrides]=await Promise.all([rows('tasks',q=>q.eq('workspace_id',state.workspace.id).order('id')),rows('calendar_events',q=>q.eq('workspace_id',state.workspace.id).order('start_at')),withDeadline(db.from('sync_runs').select('*').eq('workspace_id',state.workspace.id).order('generated_at',{ascending:false}).limit(20)),rows('workspace_links',q=>q.eq('workspace_id',state.workspace.id).order('sort_order')),rows('workdesk_messages',q=>q.eq('workspace_id',state.workspace.id).order('created_at').order('id')),rows('calendar_overrides',q=>q.eq('workspace_id',state.workspace.id).order('event_id'))]);if(runs.error)throw runs.error;if(seq!==loadSeq)return;Object.assign(state,{tasks,sourceEvents:events,events:mergeCalendarOverrides(events,overrides),runs:runs.data,links,messages:mergeSavedMessages(state.messages,messages),overrides});await Promise.all([ai.load(),loadHistory(),loadFiles(),loadFileSummaries(),loadCollectionResults(),loadBriefingDismissals(),loadItemVisibility(),loadUserState()]);
+ if(seq!==loadSeq||!state.workspace)return;
+ await seedPanelReads(userSync,visibleAgenda(state.events,[]),state.fileError?null:state.files);
+ state.searchFilesLoaded=false;if(state.query)void loadSearchFiles();}
  state.synced=new Date().toISOString();state.error='';await visualMotion.beforeBoard(app);render();refreshItemDetail();refreshConversation();void updateWeather();if(!silent)toast(demo?'공개용 업무 화면을 갱신했습니다.':'저장된 최신 상태를 불러왔습니다.');
  }catch(e){state.error=errorMessage(e);await visualMotion.beforeBoard(app);render();}finally{state.loading=false;}}
 function subscribe(){if(demo)return;channel=db.channel('workdesk:'+state.workspace.id);for(const table of ['tasks','task_history','calendar_events','sync_runs','workdesk_assists','workdesk_messages','calendar_overrides','file_changes','file_sync_runs','file_summaries','workspace_links','source_collection_results','briefing_dismissals','workdesk_item_visibility','workdesk_user_state'])channel.on('postgres_changes',{event:'*',schema:'public',table,filter:'workspace_id=eq.'+state.workspace.id},()=>{clearTimeout(reloadTimer);reloadTimer=setTimeout(()=>refresh(true),250);});channel.subscribe(status=>{state.realtime=status==='SUBSCRIBED';const n=$('#liveStatus');if(n)n.innerHTML=syncLabel();});}
@@ -347,7 +397,7 @@ async function start(user){
 }
 
 function taskCard(t){const pending=messagesForTarget(state.messages,{task_id:t.id}).filter(m=>m.resolution_status==='pending').length;return `<article class="task-card"><span class="task-state-dot ${t.status==='done'?'done':''}" aria-hidden="true">${t.status==='done'?'✓':t.status==='partial'?'◐':'◌'}</span><button class="task-open" data-task="${esc(t.id)}"><div class="task-title">${conversationBadge(state.messages,{task_id:t.id})} ${matchesTask(t,'all')?newBadge('task',t.id,t.created_at):''} ${esc(t.title)}</div><div class="task-meta">${statusBadge(t.status)}${pending?`<span class="badge review">대화 확인 대기 ${pending}</span>`:''}${t.pending_review?'<span class="badge review">원본 변경</span>':''}<span>${esc(t.project)}</span>${t.due_date?`<span>마감 ${dateLabel(t.due_date)}</span>`:''}${t.next_review_on?`<span>다음 확인 ${dateLabel(t.next_review_on)}</span>`:''}</div>${t.remaining_action&&t.status!=='done'?`<p class="task-note remaining">남은 일 · ${esc(t.remaining_action)}</p>`:t.next_action&&t.status!=='done'?`<p class="task-note">${esc(t.next_action)}</p>`:''}${summary(t)?mini(summary(t)):t.note?`<p class="task-note">${esc(t.note.slice(0,110))}${t.note.length>110?'…':''}</p>`:''}</button><span class="chevron">›</span></article>`;}
-function agenda(events,{hideable=false}={}){return events.filter(e=>!e.excluded).map(e=>`<div class="agenda-item ${hideable?'agenda-removable':''}">${hideable?itemHideButton('agenda','',e.id,e.title):''}<small>${e.all_day?`${dateLabel(e.start_at)} · 종일`:kstTime(e.start_at)}${e.personal_changed?' · 내 일정 조정':''}${e.status==='tentative'?' · 참석 확인 필요':''}</small><button type="button" class="agenda-open" data-event="${esc(e.id)}"><strong>${conversationBadge(state.messages,{event_id:e.id})} ${esc(e.title)}</strong></button>${link(e.url,'일정 원문')}<p class="muted">${esc(e.personal_note||e.note||'')}</p><button class="text-btn event-converse" data-event="${esc(e.id)}">업무 기록 보기 →</button></div>`).join('')||empty('등록된 일정이 없습니다.');}
+function agenda(events,{hideable=false}={}){return events.filter(e=>!e.excluded).map(e=>`<div class="agenda-item ${hideable?'agenda-removable':''}">${hideable?itemHideButton('agenda','',e.id,e.title):''}<small>${e.all_day?`${dateLabel(e.start_at)} · 종일`:kstTime(e.start_at)}${e.personal_changed?' · 내 일정 조정':''}${e.status==='tentative'?' · 참석 확인 필요':''}</small><button type="button" class="agenda-open" data-event="${esc(e.id)}"><strong>${conversationBadge(state.messages,{event_id:e.id})} ${hideable?panelNewBadge('event',e):''} ${esc(e.title)}</strong></button>${link(e.url,'일정 원문')}<p class="muted">${esc(e.personal_note||e.note||'')}</p><button class="text-btn event-converse" data-event="${esc(e.id)}">업무 기록 보기 →</button></div>`).join('')||empty('등록된 일정이 없습니다.');}
 function historyList(items){return `<div class="timeline">${items.map(h=>`<div class="timeline-item"><button data-history="${esc(h.id)}"><small>${kstTime(h.occurred_at)} · ${esc(h.actor)} · ${esc(h.action)}</small><strong>${conversationBadge(state.messages,{task_id:h.task_id})} ${esc(h.after_data.title)}</strong><p>${h.before_data?`${esc(statuses[h.before_data.status])} → `:''}${esc(statuses[h.after_data.status])}${h.after_data.note?` · ${esc(h.after_data.note.slice(0,130))}`:''}</p></button></div>`).join('')}</div>`;}
 function calendarView(){
  const start=state.month+'-01',offset=new Date(start+'T00:00:00Z').getUTCDay(),first=addDays(start,-offset),monthHistory=historyForMonth(state.history,state.month),monthly=state.calendarScope==='history',monthLabel=state.month.replace('-','년 ')+'월';
@@ -642,7 +692,7 @@ function bind(){
  app.querySelectorAll('[data-link-restore]').forEach(b=>b.onclick=()=>setLinkRemoved(b.dataset.linkRestore,false));
  app.querySelectorAll('[data-link-pin]').forEach(b=>b.onclick=()=>setLinkPinned(b.dataset.linkPin));
  app.querySelectorAll('[data-read-link]').forEach(a=>a.addEventListener('click',()=>{const l=state.links.find(l=>l.id===a.dataset.readLink);if(l){markRead('link',l.id,l.added_at);a.querySelector('.new-badge')?.remove();refreshUnreadBadges();}}));
- app.querySelectorAll('[data-read-file]').forEach(a=>a.addEventListener('click',()=>{markRead('file',a.dataset.readDrive+':'+a.dataset.readFile,a.dataset.readStamp);a.querySelector('.new-badge')?.remove();}));
+ bindPanelReads();
  app.querySelectorAll('[data-item-hide]').forEach(b=>b.onclick=()=>setItemHidden(b.dataset.itemHide,true));
  app.querySelectorAll('[data-item-restore]').forEach(b=>b.onclick=()=>setItemHidden(b.dataset.itemRestore,false));
  app.querySelectorAll('[data-hidden-list]').forEach(b=>b.onclick=()=>{if(b.dataset.hiddenList==='agenda')state.showHiddenAgenda=!state.showHiddenAgenda;else state.showHiddenFiles=!state.showHiddenFiles;render();});
@@ -811,6 +861,7 @@ function bindItemTabs(){
 }
 async function openItemDetail(task,event){
  if(!task&&!event)return;
+ if(event)readPanelItem('event',event);
  const target={task_id:task?.id||null,event_id:event?.id||null};
  const transition=visualMotion.captureDialog($('#detail'),targetKey(target),'content');
  conversationTarget=target;editTask=task?structuredClone(task):null;detailHistory=[];
@@ -820,7 +871,9 @@ async function openItemDetail(task,event){
  visualMotion.revealDialog($('#detail'),transition);
  if(task)await loadTaskDetailHistory(task.id);
 }
-async function openConversation(target){const readTask=state.tasks.find(t=>t.id===target.task_id);if(readTask){markRead('task',readTask.id,readTask.created_at);render();}conversationTarget={task_id:target.task_id||null,event_id:target.event_id||null};const key=targetKey(conversationTarget);const task=state.tasks.find(t=>t.id===conversationTarget.task_id),event=state.events.find(e=>e.id===conversationTarget.event_id);editTask=task?structuredClone(task):null;detailHistory=[];const draft=drafts.get(key)||{body:'',id:crypto.randomUUID()};drafts.set(key,draft);
+async function openConversation(target){
+ if(target.event_id)readPanelItem('event',{id:target.event_id});
+ const readTask=state.tasks.find(t=>t.id===target.task_id);if(readTask){markRead('task',readTask.id,readTask.created_at);render();}conversationTarget={task_id:target.task_id||null,event_id:target.event_id||null};const key=targetKey(conversationTarget);const task=state.tasks.find(t=>t.id===conversationTarget.task_id),event=state.events.find(e=>e.id===conversationTarget.event_id);editTask=task?structuredClone(task):null;detailHistory=[];const draft=drafts.get(key)||{body:'',id:crypto.randomUUID()};drafts.set(key,draft);
  const transition=visualMotion.captureDialog($('#detail'),key,'story');
  $('#detail').innerHTML=`<form id="conversationForm" class="${task||event?'fixed-item-dialog':''}">${task||event?itemHeader('closeConversation'):`<div class="dialog-head"><div><p class="eyebrow">A CONVERSATION WITH DAHANDOT</p><h2>${task||event?'업무 살펴보기':'자유롭게 남기기'}</h2></div><button type="button" class="icon-btn" id="closeConversation" aria-label="닫기">×</button></div>`}${task||event?itemTabs('story'):''}<div class="dialog-body conversation-body"><div id="conversationContext">${contextSummary()}</div>${task||event?`<div id="conversationThread">${threadHTML()}</div>`:'<div class="free-note-guide"><p>진행한 일, 떠오른 생각, 회의 메모를 자유롭게 남겨주세요.</p><p>다한닷이 관련 업무와 연결하고, 후속 업무와 회의록 작성에 참고합니다.</p><small>“처리 완료”처럼 대상이 모호하면 확인을 요청합니다. 특정 업무 이야기는 해당 업무에서 남기면 더 명확합니다.</small></div>'}</div><div class="conversation-compose"><label class="conversation-label" for="conversationText">${task||event?'이 업무에 이어서 이야기하기':'오늘 남기고 싶은 이야기'}</label><textarea id="conversationText" placeholder="${task||event?'진행한 일이나 남은 일을 알려주세요':'예: 오늘 자재관리 회의에서 반입 확인 방식을 논의했어. 다음 회의에서는 담당자 의견을 더 들어봐야 해.'}" rows="${task||event?3:7}" maxlength="12000" required>${esc(draft.body)}</textarea><details class="conversation-timing"><summary>대화 저장 후 언제 처리되나요?</summary><p>보드에 대화만 저장됩니다. 지금 검토하려면 ChatGPT에 “티밍 대화 반영해줘”라고 요청하세요. 다한닷이 평일 오전 7시와 오전 11시 40분 정기 갱신 때 확인합니다(한국 공휴일 제외). 메신저는 수신자와 문안을 확인하고 발송 요청을 눌러야 전송됩니다.</p></details><div id="draftSyncStatus" class="form-note" aria-live="polite"></div><div id="conversationError" class="error" role="alert"></div></div><div class="dialog-foot"><span class="save-caption">${demo?'체험 대화 · 실제 저장 없음':'자동 발송 없음'}</span><span class="spacer"></span><button type="submit" class="btn primary" id="sendConversation">대화 남기기 ↑</button></div></form>`;
  $('#closeConversation').onclick=()=>$('#detail').close();$('#conversationText').oninput=e=>{const previous=drafts.get(key);drafts.set(key,{body:e.target.value,id:previous?.body===e.target.value?previous.id:crypto.randomUUID()});queueUserState('draft:'+key,drafts.get(key));};$('#conversationForm').onsubmit=sendConversation;syncDraftView();bindItemDetailButtons();bindItemTabs();if(!$('#detail').open)$('#detail').showModal();$('#detail .dialog-body').scrollTop=$('#detail .dialog-body').scrollHeight;
